@@ -1,0 +1,32 @@
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import col
+
+# Initialize Spark Session (already available in Fabric Notebooks)
+spark = SparkSession.builder.getOrCreate()
+
+# Define table and column details
+original_table_name = "my_lakehouse_table"
+column_to_modify = "my_column"
+new_data_type = "STRING" # Desired new column type
+
+# 1. Load the original table into a DataFrame
+df_original = spark.read.table(original_table_name)
+
+# 2. Create a new DataFrame with the modified column type
+#    Cast the target column to the new data type
+df_modified = df_original.withColumn(column_to_modify, col(column_to_modify).cast(new_data_type))
+
+# 3. Define a temporary table name for the new table
+temp_table_name = f"{original_table_name}_temp_modified"
+
+# 4. Write the modified DataFrame to a new temporary table
+#    Using "overwrite" mode to ensure a clean creation
+df_modified.write.format("delta").mode("overwrite").saveAsTable(temp_table_name)
+
+# 5. Drop the original table
+spark.sql(f"DROP TABLE {original_table_name}")
+
+# 6. Rename the temporary table to the original table name
+spark.sql(f"ALTER TABLE {temp_table_name} RENAME TO {original_table_name}")
+
+print(f"Column '{column_to_modify}' in table '{original_table_name}' successfully updated to '{new_data_type}' via CTAS and table replacement.")
